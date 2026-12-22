@@ -32,7 +32,9 @@ endif()
 
 if(BENCHMARKS)
   # Compile each trial as a separate plugin. Normal builds keep the original targets.
-  foreach(mode IN LISTS MODES)
+  string(REPLACE "+" ";" components "${MODES}")
+  list(REMOVE_DUPLICATES components)
+  foreach(mode IN LISTS components)
     if(mode MATCHES "^(error|transition-split)-w([0-9]+)$")
       set(weight "${CMAKE_MATCH_2}")
       if(CMAKE_MATCH_1 STREQUAL "error")

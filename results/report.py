@@ -10,10 +10,10 @@ from statistics import mean, median
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bench.trials import TRIAL_MODES, TRIALS
+from bench.trials import MODES, ROUNDS, TRIAL_MODES, TRIALS, base_mode, configured
 
 PARSERS = {
-    "beast": "Boost.Beast", "fix": "hffix", "itch": "CppTrader", "hpack": "nghttp2",
+    "beast": "Boost.Beast", "picohttpparser": "picohttpparser", "fix": "hffix", "itch": "CppTrader", "hpack": "nghttp2",
     "qpack": "nghttp3", "gzip": "zlib", "libcsv": "libcsv", "libyaml": "libyaml",
     "pugixml": "pugixml", "cjson": "cJSON", "parson": "Parson", "picojson": "picojson",
     "json11": "json11", "jansson": "Jansson", "boost-json": "Boost.JSON",
@@ -27,11 +27,6 @@ MODE_NAMES = {
     "transition-split": "TransitionSplit",
     "PGO": "PGO",
 }
-MODES = (
-    "O2", "error", "inline-v1", "inline-v2", "transition-split",
-    "transition-split+inline-v1", "transition-split+inline-v2",
-    "error+inline-v2", "error+transition-split", "error+transition-split+inline-v2", "PGO",
-)
 SPLIT_PAIRS = {"transition-split+inline-v1", "transition-split+inline-v2"}
 INTEL_MODES = {"O2", "error", "inline-v1", "inline-v2", "transition-split", "PGO"} | SPLIT_PAIRS
 
@@ -44,6 +39,10 @@ def setting(mode):
     if mode.startswith("transition-split"):
         return f"{weight}:1 · {weight // 2}:1"
     return f"1:{weight}"
+
+
+def label(mode):
+    return " + ".join(MODE_NAMES[part] for part in base_mode(mode).split("+"))
 
 
 def trial_label(mode):
@@ -65,20 +64,23 @@ def selected(names, values):
 
 
 def valid_design(modes, rounds):
-    # Each mode occupied every position twice. The Intel exports omit
+    # Older series used two full rotations. The early Intel exports omit
     # configurations that ran both versions of the inliner in one build.
     if rounds == 12:
         return modes == SPLIT_PAIRS | {"PGO"}
     if rounds == 20:
         # Older exports also omitted TransitionSplit + ParserInlineV1.
         return modes in (INTEL_MODES, INTEL_MODES - {"transition-split+inline-v1"})
-    if rounds == 22:
-        return modes == set(MODES) - {"transition-split+inline-v1"}
-    return modes == set(MODES) and rounds == 2 * (len(MODES) + 1)
+    if rounds in (22, 24):
+        previous = set(MODES[1:]) - {"error+inline-v1", "error+transition-split+inline-v1"}
+        if rounds == 22:
+            previous.remove("transition-split+inline-v1")
+        return modes == previous
+    return modes == set(MODES[1:]) and rounds in (2 * len(MODES), ROUNDS)
 
 
-def summarize(path):
-    known_modes = set(MODES) | set(TRIAL_MODES)
+def summarize(path, *, samples_out=None):
+    settings = {}
     groups = defaultdict(dict)
     binaries = {}
     inputs = {}
@@ -91,7 +93,7 @@ def summarize(path):
             name, split, cpu = row["bench"], row["input"], int(row["cpu"])
             mode = row["mode"]
             key = name, split, cpu, int(row["round"])
-            if name not in PARSERS or split not in ("train", "a", "b") or mode not in known_modes:
+            if name not in PARSERS or split not in ("train", "a", "b") or base_mode(mode) not in MODES:
                 raise ValueError(f"unknown parser, input or mode: {key}, {mode}")
             ms = float(row["ms"])
             if mode in groups[key] or not math.isfinite(ms) or ms <= 0:
@@ -110,8 +112,16 @@ def summarize(path):
     tuning = any(split == "train" for _, split in inputs)
     splits = ("train", "a", "b") if tuning else ("a", "b")
     names = [name for name in PARSERS if any((name, split) in inputs for split in splits)]
-    order = TRIAL_MODES[1:] if tuning else MODES
-    modes = [mode for mode in order if any(key[1] == mode for key in binaries)]
+    observed = {mode for _, mode in binaries}
+    if tuning:
+        modes = list(TRIAL_MODES[1:])
+    else:
+        for mode in observed:
+            for part in mode.split("+"):
+                if settings.setdefault(base_mode(part), part) != part:
+                    raise ValueError(f"inconsistent pass settings: {mode}")
+        order = configured(MODES[1:], [settings.get(k, k) for k in TRIALS])
+        modes = [m for m in order if m in observed]
     cpus = {key[2] for key in groups}
     if not names or not modes or len(cpus) != 2:
         raise ValueError("expected measurements on two CPUs")
@@ -119,14 +129,17 @@ def summarize(path):
         raise ValueError("CPU model or architecture changed within the run")
     rounds = max(key[3] for key in groups)
     if tuning:
-        if set(modes) != set(TRIAL_MODES[1:]) or rounds != len(TRIAL_MODES):
+        if observed != set(TRIAL_MODES) or rounds not in (len(TRIAL_MODES), ROUNDS):
             raise ValueError("unexpected trial settings or round count")
-    elif not valid_design(set(modes), rounds):
+    elif not valid_design(set(map(base_mode, modes)), rounds):
         raise ValueError("unexpected set of modes or round count")
-    rotations = 1 if tuning else 2
-    expected = Counter({pos: rotations for pos in range(1, rounds // rotations + 1)})
+    # Legacy exports omitted some modes but retained their original positions.
+    width = len(observed) if tuning or rounds == ROUNDS else rounds // 2
+    full, extra = divmod(rounds, width)
+    expected = [full] * (width - extra) + [full + 1] * extra
     if (len(groups) != len(names) * len(splits) * len(cpus) * rounds
-            or any(v != expected for v in positions.values())):
+            or any(set(v) != set(range(1, width + 1)) or sorted(v.values()) != expected
+                   for v in positions.values())):
         raise ValueError("incomplete or unbalanced series")
     for name in names:
         if len({inputs[name, split] for split in splits}) != len(splits):
@@ -143,6 +156,9 @@ def summarize(path):
         for mode, row in group.items():
             if mode != "O3":
                 paired[name, mode, split, cpu].append(100 * (float(ref["ms"]) / float(row["ms"]) - 1))
+
+    if samples_out is not None:
+        samples_out.update(paired)
 
     values = {}
     for name in names:
@@ -204,13 +220,13 @@ def main():
         else:
             if args.metric == "train" or args.all_trials:
                 cli.error("this option requires a --tune series")
-            labels = [" + ".join(MODE_NAMES[part] for part in mode.split("+")) for mode in modes]
+            labels = [label(mode) for mode in modes]
         keys = ("a", "b") if args.metric == "inputs" else (args.metric,)
         rows = []
         for name in names:
             for key in keys:
-                label = PARSERS[name] if args.metric != "inputs" else f"{PARSERS[name]} / {key}"
-                rows.append((label, [values[name, mode][key] for mode in modes]))
+                row_name = PARSERS[name] if args.metric != "inputs" else f"{PARSERS[name]} / {key}"
+                rows.append((row_name, [values[name, mode][key] for mode in modes]))
     except (ValueError, KeyError, OSError, EOFError) as error:
         cli.error(str(error))
     rows.append(("Mean", [mean(column) for column in zip(*(row for _, row in rows))]))
@@ -223,10 +239,17 @@ def main():
     }[args.metric]
     print(f"| {metric} | " + " | ".join(" ".join(label.splitlines()) for label in labels) + " |")
     print("|---|" + "---:|" * len(labels))
-    for label, numbers in rows:
-        print(f"| {label} | " + " | ".join(map(fmt, numbers)) + " |")
+    for row_name, numbers in rows:
+        print(f"| {row_name} | " + " | ".join(map(fmt, numbers)) + " |")
     if args.svg:
-        draw(args.svg, machine, labels, rows)
+        if not tuning and len(modes) == len(MODES) - 1:
+            for combined in (False, True):
+                indices = [i for i, m in enumerate(modes) if ("+" in m) == combined or m == "PGO"]
+                target = args.svg.with_name(args.svg.stem + "-mixes.svg") if combined else args.svg
+                draw(target, machine, [labels[i] for i in indices],
+                     [(name, [numbers[i] for i in indices]) for name, numbers in rows])
+        else:
+            draw(args.svg, machine, labels, rows)
         if tuning:
             draw_trials(args.svg, machine, names, values, winners, trial_settings(), MODE_NAMES)
 

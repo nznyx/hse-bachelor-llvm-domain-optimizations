@@ -17,16 +17,40 @@
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-pairs.pdf}
-\caption{Основная серия. Сочетания проходов и PGO. Ускорение относительно \texttt{-O3}, \%}
+\caption{Основная серия. \texttt{TransitionSplit} с каждой версией встраивания и PGO. Ускорение относительно \texttt{-O3}, \%}
 \label{fig:inputs-pairs}
 \end{figure}
 
 \clearpage
 \begin{figure}[!htbp]
 \centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-extra.pdf}
+\caption{Основная серия. Сочетания с \texttt{ErrorHeuristic}. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-extra}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-repeat-single.pdf}
+\caption{Повторная серия. Отдельные проходы и \texttt{-O2}. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-repeat-single}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-repeat.pdf}
-\caption{Повторный замер сочетаний проходов и PGO. Ускорение относительно \texttt{-O3}, \%}
+\caption{Повторная серия. \texttt{TransitionSplit} с каждой версией встраивания и PGO. Ускорение относительно \texttt{-O3}, \%}
 \label{fig:inputs-repeat}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-repeat-extra.pdf}
+\caption{Повторная серия. Сочетания с \texttt{ErrorHeuristic}. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-repeat-extra}
 \end{figure}
 
 \clearpage

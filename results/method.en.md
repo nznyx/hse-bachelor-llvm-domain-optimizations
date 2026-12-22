@@ -6,15 +6,15 @@ I compare builds of the same parser on the same input. For cJSON, for instance, 
 
 ## Experiments on x86-64
 
-I used an Intel Core i7-8700 with LLVM 23.1.6. Each run was single-threaded. I used CPUs 2 and 4 for the main run and the repeat. I rebuilt all variants for the [parameter trials](trials.en.md) and used CPUs 1 and 3 on the same processor.
+I ran each program on a single thread on an Intel Core i7-8700 with LLVM 23.1.6. I first [selected settings](trials.en.md) for each pass on `train`. I then built and timed individual passes and combinations with those settings. Each build uses at most one inlining policy because both versions can change the same call site.
 
-| Data | Builds compared with `-O3` | Rounds per input and core |
-|---|---|---:|
-| [Main experiment](intel.csv.gz) | `-O2`, individual passes, `TransitionSplit + ParserInlineV1`, `TransitionSplit + ParserInlineV2` and PGO | 20 |
-| [Pass combinations](intel-mix.csv.gz) | `TransitionSplit + ParserInlineV1`, `TransitionSplit + ParserInlineV2` and PGO | 12 |
-| [Parameter trials](intel-trials.csv.gz) | Alternative settings for each individual pass and PGO | 18 |
+| Log | Inputs | Logical CPUs | Rounds per input and core |
+|---|---|---|---:|
+| [Tuning](intel-trials.csv.gz) | `train`, `a`, `b` | 1 and 3 | 50 |
+| [Comparison with -O3, -O2 and PGO](intel.csv.gz) | `a`, `b` | 1 and 3 | 50 |
+| [Repeat on different cores](intel-mix.csv.gz) | `a`, `b` | 2 and 4 | 50 |
 
-For the first two exports I kept the original round numbers and positions and omitted builds that ran both inlining passes together. The input and binary SHA-256 hashes match for the modes those two experiments share. I calculate each experiment’s results separately.
+Each CSV row records the actual settings in `mode`. For example, `transition-split-w10+inline-v1` uses weights of 10:1 and 5:1 for `TransitionSplit` and the defaults for `ParserInlineV1`. The repeat keeps the inputs and binaries and changes the cores and run order. I report the two runs separately.
 
 ## Running the experiment
 
@@ -22,14 +22,16 @@ On Linux, choose two available CPUs on different cores. This example uses 1 and 
 
 ```sh
 lscpu -e=CPU,CORE,SOCKET
-./run test all
-./run measure all --cpus 1 3 --output build/timings.csv.gz
+./run measure all --cpus 1 3 --tune
+./run test all --trials build/trials.csv.gz
+./run measure all --cpus 1 3 --trials build/trials.csv.gz
+./run measure all --cpus 2 4 --trials build/trials.csv.gz --output build/repeat.csv.gz
 python3 results/report.py build/timings.csv.gz
 ```
 
-For a single parser, replace `all` with its name, for example `jq`. The build uses two jobs by default. Set `JOBS` to change this. Timing is single-threaded. The [measurement script](../bench/measure.py) lists the available modes in `MODES`. If the output file already exists, choose another path.
+For a single parser, replace `all` with its name, for example `jq`. The build uses two jobs by default. Set `JOBS` to change this. Timing is single-threaded. [bench/trials.py](../bench/trials.py) defines the available modes. If the output file already exists, choose another path.
 
-Each CSV row records one invocation of a mode. It includes the parser, input, logical CPU number, round, position within the round, mode, repetition count, milliseconds, control value, SHA-256 hashes of the input and binary, and file size in bytes. The original Intel run also records the utilization of the sibling SMT thread in `sibling_busy_pct`.
+Each CSV row records one invocation of a mode. It includes the parser, input, logical CPU number, round, position within the round, mode, repetition count, milliseconds, control value, SHA-256 hashes of the input and binary, and file size in bytes.
 
 `./run measure` saves the processor model (`cpu_model`) and architecture (`architecture`) in the same CSV. The plot reads its label from that file, so you can generate it on another machine. If Linux reports no model or lists several different models, the plot shows only the architecture.
 
@@ -43,16 +45,14 @@ For each mode I compile the parser into a [separate static library](../bench/var
 - **Passes.** I add one `-fpass-plugin` flag per pass to `-O3 -g`. I use the name-based rule for `ErrorHeuristic` and leave `BEAST_ERRORS` off.
 - **PGO.** I compile the library with `-fprofile-generate` and run the driver on `train` with 12 repetitions. Then I merge the counters with `llvm-profdata merge` and rebuild the library with `-O3 -fprofile-use`. The profile includes any parses the driver performs to validate its input. The test inputs `a` and `b` stay out of training.
 
-The main experiment and the repeat used executables with debug sections. I now compile all variants with `-g` and pass `--strip-debug` to LLD at link time. I also updated [`ErrorHeuristic`](../passes/README.en.md) to read `#dbg_assign` and fixed the branch weights for call results after `mem2reg`. The [new series](intel-trials.csv.gz) uses this updated pass.
-
-In the original experiment, the libcsv driver checked errors and alternative delimiters before starting the timer. Those calls may have affected its PGO profile. I removed them from the current driver.
+I use `-g` in all builds so [ErrorHeuristic](../passes/README.en.md) can recover variable names. At link time I pass `--strip-debug` to LLD to remove debug sections.
 
 ## Reading the numbers
 
-The procedure below describes a regular run. The [parameter trials](trials.en.md) use a shorter timing interval and one rotation. The speedup calculation on test inputs stays the same.
+I time each build in 50 separate runs per parser, input and core. The number of parses per run depends on the file size and parser speed.
 
-1. For each input and core I run the `-O3` binary three times with eight repetitions each. I use the median to choose a repetition count that will take about 50 ms for the baseline. All modes use the same count for that input and core.
-2. In each round I run every build once. I shuffle the order, then rotate it. Over the entire series, every mode occupies each position twice. Before recording a time I check that the control values match `-O3`.
+1. For each input and core I run the `-O3` binary three times with eight repetitions each. I use the median to choose a repetition count that will take about 10 ms for the baseline. All modes use the same count for that input and core.
+2. In each round I run every build once. I shuffle the builds and rotate the list one position per round. After a full rotation I shuffle again. The last rotation is partial, so position counts differ by at most one. Before recording a time I check that the control values match `-O3`.
 3. I compute the percentage speedup in each round as `100 × (t₀ / t − 1)`.
 4. I take the median speedup across rounds for each input and core. The graph and the default table show the equally weighted mean of those medians.
 5. The final row is the mean across parsers. Each parser carries equal weight. Only the displayed values are rounded.
@@ -76,31 +76,22 @@ A control value helps catch changes in output. For instance, if a decoder skips 
 
 ## Summary by parser
 
-I took the mean and median of the individual parser results in the main x86-64 experiment. Each program carries equal weight. The table-driven lexers are CMake, Graphviz, jq and libconfig.
+Each program has equal weight. To estimate uncertainty in the mean speedup on this suite, I bootstrap 10,000 samples. For each program, input and core I resample whole rounds with replacement. This keeps each `-O3` timing paired with its original variants. I recompute round medians and the suite mean in each sample. The 2.5th and 97.5th percentiles give the 95% interval. It describes measurement variation on fixed inputs. Sustained background load can violate the independence assumption.
 
-| Mode | Mean speedup | Median speedup | Parsers gaining ≥ 3% on every input and core | ELF size with debug info |
-|---|---:|---:|---:|---:|
-| `-O2` | +0.57% | −0.21% | 1 | −1.18% |
-| `ErrorHeuristic` | −0.05% | +0.03% | 0 | +0.01% |
-| `ParserInlineV1` | +3.97% | +1.64% | 6 | +71.19% |
-| `ParserInlineV2` | +3.88% | +2.01% | 5 | +60.25% |
-| `TransitionSplit` | +8.01% | −0.01% | 4 | +1.41% |
-| `TransitionSplit + ParserInlineV1` | +16.64% | +5.05% | 9 | +72.59% |
-| `TransitionSplit + ParserInlineV2` | +13.76% | +4.43% | 8 | +61.66% |
-| `PGO` | +8.31% | +7.18% | 11 | −1.33% |
-
-I counted a parser in the fourth column if its lowest median reached +3%. I used this threshold for comparison and did not test for statistical significance. The last column shows the mean change in the size of the whole file relative to `-O3`. These numbers cannot tell us how much the machine code grew.
+The [script](uncertainty.py) requires NumPy.
 
 ```sh
+python3 results/uncertainty.py
+python3 results/uncertainty.py results/intel-mix.csv.gz
 python3 results/report.py --metric worst
 python3 results/report.py --metric size
 ```
 
-Outside the lexer group, `TransitionSplit` and `-O3` produced byte-for-byte identical programs. Adding `TransitionSplit` to either inlining pass also left those files unchanged. I timed every mode separately, so even identical binaries show slight differences in timing.
+The last command shows the change in total executable size after removing debug sections. It includes both code and data such as transition tables.
 
 ## Heatmaps
 
-The `--svg` option creates two plots with identical values. The command below saves the Russian version as [intel.svg](intel.svg) and the English version as [intel.en.svg](intel.en.svg). SVG export requires Matplotlib 3.6 or newer. Run these commands from the project root in a Python virtual environment.
+The script saves separate heatmaps for individual passes and combinations (suffix `-mixes`), each in Russian and English. Export requires Matplotlib 3.6+.
 
 ```sh
 python3 -m pip install "matplotlib>=3.6"

@@ -115,6 +115,8 @@ def build(name):
 
 
 def dataset_for(parser):
+    if parser == "picohttpparser":
+        return "beast"
     return "json" if parser in JSON_PARSERS else parser
 
 
@@ -144,7 +146,7 @@ def prepare(name, check=False):
 if __name__ == "__main__":
     groups = sorted([*FILES, "libcsv", "gzip", "libyaml", "beast", "hpack", "itch"])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", nargs="?", default="all", choices=["all", *groups, *JSON_PARSERS])
+    parser.add_argument("name", nargs="?", default="all", choices=["all", *groups, "picohttpparser", *JSON_PARSERS])
     parser.add_argument("--check", action="store_true", help="verify existing files without downloading")
     args = parser.parse_args()
     selected = dataset_for(args.name)

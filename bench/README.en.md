@@ -18,13 +18,15 @@ Run these commands from the project root. The cJSON example compares versions of
 
 ### Checking the output
 
-The cJSON example reads `canada.json` from `datasets/inputs/json/a`. The `ms` column gives the total time across repetitions. The expected `control` value in this example is `60`. The script checks that all builds return the same value.
+The cJSON example reads `canada.json` from `datasets/inputs/json/a`. The `ms` column gives the total time for 50 parses. The expected `control` value in this example is `150`. The script checks that all builds return the same value.
 
 You can replace `a` with `b` or a path to your own file. Use `./run bench jq a all` to compare all available modes on one input, or `./run test all` to run the tests for every benchmark. Run `./run bench --help` to list the parsers and modes.
 
 On the first run, the script downloads library sources to `build/_deps/` and prepares the [inputs](../datasets/README.en.md) in `datasets/inputs/`. When you use `./run` directly, binaries stay in `build/bin/<parser>/` and the build log is in `build/build.log`.
 
 To [compare pass settings](../results/trials.en.md), run `./run measure all --cpus 1 3 --tune` with the IDs of two different physical cores. The command records timings on `train`, `a` and `b` in `build/trials.csv.gz`.
+
+After tuning, run `./run measure all --cpus 1 3`. It selects the winners on `train` from `build/trials.csv.gz` and uses them both individually and in combinations. For quick checks, `./run bench` and `./run test all` use the [included trials](../results/intel-trials.csv.gz). All three commands accept `--trials` to use your own tuning log.
 
 ## What each benchmark parses
 
@@ -35,6 +37,7 @@ Use the name in parentheses with `./run bench`. Each link opens the code that ca
 | Library | Work inside the timer |
 |---|---|
 | [Boost.Beast](beast/benchmark.cpp) (`beast`) | Reads HTTP/1.1 request lines and headers without bodies. The driver visits the fields and adds up the lengths of names and values. |
+| [picohttpparser](picohttpparser/benchmark.cpp) (`picohttpparser`) | Returns views into the same HTTP/1.1 requests as Boost.Beast. The driver allows up to 128 headers per request and computes the same checksum. |
 | [hffix](fix/benchmark.cpp) (`fix`) | Locates FIX message boundaries, verifies each checksum and iterates over fields in the original buffer. |
 | [CppTrader](itch/benchmark.cpp) (`itch`) | Decodes Nasdaq ITCH 5.0 messages. The handler uses the type, timestamp and identifiers. All builds use the same [fix for six-byte timestamps](itch/timestamp.patch). |
 | [nghttp2](hpack/benchmark.cpp) (`hpack`) | Reconstructs HTTP/2 headers from HPACK blocks. A later block can refer to an earlier field, so the decoder keeps a dynamic table for the entire story. |

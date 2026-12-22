@@ -10,15 +10,8 @@ from statistics import median
 import subprocess
 import sys
 
-from bench.trials import TRIAL_MODES
+from bench.trials import ROUNDS
 from datasets.prepare import INPUTS, dataset_for
-
-MODES = (
-    "O3", "O2", "error", "inline-v1", "inline-v2", "transition-split",
-    "transition-split+inline-v1", "transition-split+inline-v2",
-    "error+inline-v2", "error+transition-split",
-    "error+transition-split+inline-v2", "PGO",
-)
 
 
 def replay(binary, data, repeats):
@@ -45,10 +38,8 @@ def cpu_model():
     return models.pop()
 
 
-def measure(bindir, parsers, cpus, output, *, tune=False):
-    modes = TRIAL_MODES if tune else MODES
+def measure(bindir, parsers, cpus, output, modes, *, tune=False):
     splits = ("train", "a", "b") if tune else ("a", "b")
-    rotations, target_ms = (1, 10) if tune else (2, 50)
     model, architecture = cpu_model(), os.uname().machine
     output.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(output, "xt", encoding="utf-8") as file:
@@ -67,10 +58,10 @@ def measure(bindir, parsers, cpus, output, *, tune=False):
                     data = INPUTS / dataset_for(name) / split
                     digest = sha256(data.read_bytes()).hexdigest()
                     pilot = median(replay(binaries["O3"], data, 8)[0] for _ in range(3))
-                    repeats = max(1, math.ceil(8 * target_ms / pilot))
+                    repeats = max(1, math.ceil(8 * 10 / pilot))
                     _, expected = replay(binaries["O3"], data, repeats)
-                    # Each rotation puts every mode in each position once.
-                    for index in range(rotations * len(modes)):
+                    # The last rotation may be partial. Position counts differ by at most one.
+                    for index in range(ROUNDS):
                         offset = index % len(modes)
                         if not offset:
                             order = list(modes)

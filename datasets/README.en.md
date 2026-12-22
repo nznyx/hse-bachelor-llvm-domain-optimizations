@@ -4,6 +4,8 @@
 
 Each dataset lives in `datasets/inputs/<dataset>/`. I collect the PGO profile on `train` and time the parser on `a` and `b`. The JSON parsers share `datasets/inputs/json/`. For example, selecting input `a` gives both cJSON and Jansson the same `canada.json` document.
 
+Boost.Beast and picohttpparser share the HTTP requests in `datasets/inputs/beast/`. Run `python3 datasets/prepare.py picohttpparser` to prepare and verify that dataset.
+
 The preparation script creates `inputs/` locally. This directory is listed in [`.gitignore`](../.gitignore). The project includes the [OurAirports files](ourairports/). The script downloads the remaining data on first use.
 
 Run these commands from the project root. Preparing the inputs requires Python 3.10+ and GNU gzip. It works without LLVM.

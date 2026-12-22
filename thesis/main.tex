@@ -6,19 +6,39 @@
 \ExecuteBibliographyOptions{doi=true,url=true}
 
 \newcommand{\thesisTitle}{Доменно-специфичные оптимизации компилятора}
-\newcommand{\thesisAuthor}{Алексей Токарев}
+\newcommand{\thesisAuthor}{Токарев Алексей Григорьевич}
 \hypersetup{pdftitle={\thesisTitle}, pdfauthor={\thesisAuthor}, hidelinks}
 \newcommand{\pending}[1]{\par\medskip\noindent\textbf{TBD.} #1\par}
 \setlength{\emergencystretch}{2em}
 \widowpenalty=10000
 \clubpenalty=10000
 \makeatletter
+% На титульнике ставим ФИО над линией. Поля дня и месяца оставляем как в шаблоне.
+\newcommand*\titleName[1]{\underline{\makebox[6.4cm]{\strut #1}}}
+\newcommand*\alignTitleNames{%
+    \patchcmd{\@makeTitlePage}{\underline{\hspace{4cm}} }{\titleName}%
+        {\alignTitleNames}{}%
+}
+\alignTitleNames
+
+% В parts/terminology.tex определения идут в порядке зависимостей.
+\patchcmd{\endterminologyList}{\DTLsort*{termLabel}{list}}{}{}{%
+    \PackageError{thesis}{Cannot disable alphabetical sorting of terms}{}%
+}
+
 % Оглавление должно ссылаться на первую страницу многостраничной библиографии.
 \renewcommand*\@makeReferences{%
     \clearpage
+    \phantomsection
     \printbibliography[heading=bibintoc,title=Список использованных источников]%
 }
 \makeatother
+% В приложениях вместо номера главы используем букву приложения.
+\counterwithin{figure}{section}
+\counterwithin*{figure}{appendicesnum}
+\renewcommand{\thefigure}{\ifnum\value{appendicesnum}>0\theappendicesnum\else\thesection\fi.\arabic{figure}}
+\renewcommand{\theHfigure}{\arabic{appendicesnum}.\thesection.\arabic{figure}}
+\counterwithin{equation}{section}
 \captionsetup[figure]{name=Изображение,position=bottom}
 
 \thesis[
@@ -29,8 +49,8 @@
     city = Санкт-Петербург,
     year = 2027,
     authorGroup = БПМИН232С,
-    academicTeacherTitle = \underline{\hspace{5cm}},
-    academicTeacherName = {},
+    academicTeacherTitle = {старший преподаватель\\департамента информатики},
+    academicTeacherName = {Яковлев Дмитрий},
     academicSupervisorTitle = {Академический руководитель\\образовательной программы},
     academicSupervisorName = {},
     keywordsRu = {LLVM, компиляторы, парсеры, лексеры, инлайнинг},
@@ -40,8 +60,8 @@
 \setAbstractResource{parts/abstract-ru}{parts/abstract-en}
 \setTerminologyResource{parts/terminology}
 \setIntroResource{parts/intro}
-\addChapter{Представление парсеров в LLVM IR}{parts/background}
-\addChapter{Методы оптимизации парсеров}{parts/related}
+\addChapter{Основы компиляции и представление парсеров в LLVM IR}{parts/background}
+\addChapter{Существующие методы оптимизации}{parts/related}
 \addChapter{Реализация проходов LLVM}{parts/passes}
 \addChapter{Методика измерений}{parts/method}
 \addChapter{Экспериментальные результаты}{parts/experiment}
@@ -50,4 +70,5 @@
 
 \addAppendix{Результаты по отдельным программам}{parts/per-parser}
 \addAppendix{Результаты по входным файлам}{parts/inputs}
+\addAppendix{Примеры машинного кода}{parts/assembly}
 \endthesis

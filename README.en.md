@@ -16,9 +16,7 @@ I test whether the same passes help with both text and binary formats. For examp
 
 For each parser, I measure how fast it runs with and without my passes. I use `-O3` as the baseline and also test `-O2` and profile-guided optimization (PGO).
 
-The same pass can affect two JSON parsers differently. Across [the same set of JSON documents](results/README.en.md#results-by-parser), the first version of my inlining pass sped up Jansson by 16.28% on average and slowed down cJSON by 2.70%.
-
-The [parameter trials](results/trials.en.md) vary branch weights and inlining thresholds. I choose one setting per pass on the training files and compare it with PGO on two held-out inputs.
+I first [choose the parameters of each pass](results/trials.en.md) on training files. I keep those settings when [combining the passes](results/README.en.md#results-by-parser) and test each build on two other inputs. For example, Boost.Beast and picohttpparser read the same HTTP requests. Each is compared with its own `-O3` build.
 
 ## Quick start
 

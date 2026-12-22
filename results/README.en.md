@@ -20,31 +20,27 @@ Blue means faster and red means slower. Colors saturate at ±20%. The numbers sh
 
 ### Parameter selection
 
-I selected one setting per pass using the `train` files across programs. The chart compares those settings with PGO on the two held-out inputs in a fresh run. The headings show branch weight ratios or the inlining budget and the frequency threshold inside the selected region.
+I picked [one setting per pass](trials.en.md) on the training files and kept it for every parser and combination. This plot shows the selected settings on the two held-out inputs in the tuning experiment.
 
-![Selected settings and PGO on inputs a and b](intel-trials.en.svg)
+![Selected settings on the test inputs](intel-trials.en.svg)
 
-`TransitionSplit` had the highest mean speedup (+13.30% versus +5.77% for PGO). The gains came from the table-driven lexers. For the other programs, the binaries were identical to `-O3`. PGO had the higher median (+5.29% versus +0.06%).
+### Individual passes and combinations
 
-[Per-pass comparisons and commands](trials.en.md) · [Raw measurements](intel-trials.csv.gz)
+In the [main experiment](intel.csv.gz) I ran the selected passes, their combinations, `-O2`, `-O3` and PGO in the same rounds. Each heatmap uses the same PGO column. The two inlining policies are alternatives.
 
-### Default settings and pass combinations
+![Individual passes against -O3](intel.en.svg)
 
-![Mean parser speedup over -O3 on an Intel Core i7-8700, in percent](intel.en.svg)
+![Pass combinations against -O3](intel-mixes.en.svg)
 
-In the [main experiment](intel.csv.gz), table-driven lexers saw the largest mean speedup with `TransitionSplit + ParserInlineV1`. Profile-guided optimization (PGO) had the highest mean on the remaining parsers.
+The highest mean speedup came from `ErrorHeuristic + TransitionSplit + ParserInlineV2` at **+15.21%** ([95% confidence interval](method.en.md#summary-by-parser) from +15.15% to +15.27%). PGO achieved a mean of +4.51% and the highest median, **+5.35%**.
 
-| Mode | Table-driven lexers | Other parsers | All programs |
-|---|---:|---:|---:|
-| `TransitionSplit + ParserInlineV1` | +64.30% | +3.93% | +16.64% |
-| `TransitionSplit + ParserInlineV2` | +52.40% | +3.46% | +13.76% |
-| PGO | +13.18% | +7.02% | +8.31% |
+**Why does jq exceed 100%?** The three passes together gave +24.70% on `builtin.jq` and +257.74% on `utf8-truncate.jq`. The latter contains 4,074 consecutive `a` characters that the lexer can consume in a tight loop. The average across inputs was **+141.22%**. Without jq, the combination with `ParserInlineV1` leads at +9.58%, compared with +8.58% for the one with `ParserInlineV2`.
 
-**Why is the jq speedup above 100%?** Averaged over both files, `TransitionSplit + ParserInlineV1` achieved **+145.91%** in the main experiment and **+146.52%** in a [separate run of pass combinations](intel-mix.csv.gz). The result on `utf8-truncate.jq` drove up the mean. Almost the entire file consists of 4,074 consecutive `a` characters that the lexer can read in a tight loop.
+In the [repeat on different cores](intel-mix.csv.gz), the same three passes achieved +15.23% (95% interval from +15.16% to +15.29%). The input and executable hashes matched the main run.
 
-## Recomputing the tables
+## Recomputing results
 
-These commands print tables from the saved measurements. Run them from the project root with Python 3.10 or later.
+These commands read the saved logs. Run them from the project root using Python 3.10+.
 
 ```sh
 python3 results/report.py

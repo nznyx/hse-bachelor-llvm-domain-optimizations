@@ -7,14 +7,15 @@ import shutil
 import subprocess
 import sys
 
-from bench.measure import MODES, measure, replay
-from bench.trials import TRIAL_MODES
+from bench.measure import measure, replay
+from bench.trials import MODES, TRIAL_MODES, configured
+from results.report import selected, summarize
 from datasets.prepare import INPUTS, dataset_for, prepare
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 PARSERS = (
-    "beast", "fix", "itch", "hpack", "qpack", "gzip", "libcsv", "libyaml", "pugixml",
+    "beast", "picohttpparser", "fix", "itch", "hpack", "qpack", "gzip", "libcsv", "libyaml", "pugixml",
     "cjson", "parson", "picojson", "json11", "jansson", "boost-json",
     "cmake", "graphviz", "jq", "libconfig",
 )
@@ -58,11 +59,13 @@ def main():
     bench.add_argument("parser", choices=PARSERS)
     bench.add_argument("input", metavar="a|b|FILE")
     bench.add_argument("modes", nargs="+", choices=[*MODES, "all"])
-    bench.add_argument("--repeats", type=int, default=20)
+    bench.add_argument("--repeats", type=int, default=50)
     timing = commands.add_parser("measure", help="run the full comparison on inputs a and b")
     timing.add_argument("parser", choices=[*PARSERS, "all"])
     timing.add_argument("--cpus", type=int, nargs=2, required=True, metavar=("CPU1", "CPU2"))
     timing.add_argument("--tune", action="store_true", help="compare pass settings on train, a and b")
+    for command in (timing, test, bench):
+        command.add_argument("--trials", type=Path, help="choose pass settings from this --tune CSV")
     timing.add_argument("--output", type=Path)
     args = cli.parse_args()
     parsers = [args.parser] if args.parser else []
@@ -98,6 +101,22 @@ def main():
             cli.error("select CPUs on different cores")
         if args.output.exists():
             cli.error(f"{args.output} already exists. Choose a new --output path.")
+    if args.action == "measure" and args.tune:
+        if args.trials:
+            cli.error("--tune produces the selection data and cannot take --trials")
+    elif parsers and any(mode not in ("O2", "O3", "PGO") for mode in modes):
+        source = args.trials or (BUILD / "trials.csv.gz" if args.action == "measure"
+                                else ROOT / "results/intel-trials.csv.gz")
+        if not source.exists():
+            cli.error(f"missing {source}. Run ./run measure ... --tune first or supply --trials")
+        names, trial_modes, trial_values, _ = summarize(source)
+        if "train" not in trial_values[names[0], trial_modes[0]]:
+            cli.error("--trials requires a --tune CSV")
+        if not set(parsers) <= set(names):
+            cli.error("trial data must cover all requested parsers")
+        winners = selected(names, trial_values)
+        print(f"Selected on train ({source}): {', '.join(winners)}", file=sys.stderr)
+        modes = configured(modes, winners)
     build(parsers, modes, tests=args.action == "test", need_inputs=need_inputs)
     if args.action == "test":
         subprocess.run(["ctest", "--test-dir", BUILD, "--output-on-failure"], check=True)
@@ -111,7 +130,7 @@ def main():
             expected = control
             print(mode, f"{ms:g}", control, sep="\t")
     else:
-        measure(BUILD / "bin", parsers, args.cpus, args.output, tune=args.tune)
+        measure(BUILD / "bin", parsers, args.cpus, args.output, modes, tune=args.tune)
         print(f"python3 results/report.py {args.output}")
 
 

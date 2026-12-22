@@ -4,7 +4,9 @@
 
 I’m writing my bachelor's thesis, *Domain-Specific Compiler Optimizations*, for the Applied Mathematics and Computer Science programme at HSE University in St Petersburg. I plan to defend it in 2027. I describe the patterns my LLVM passes look for in parser code and how I test whether they speed up message parsing.
 
-[Draft PDF](https://nznyx.github.io/hse-bachelor-llvm-domain-optimizations/thesis.pdf) · [Results and planned experiments](parts/experiment.tex)
+[Draft PDF](https://nznyx.github.io/hse-bachelor-llvm-domain-optimizations/thesis.pdf) · [Results](parts/experiment.tex) · [Planned experiments](parts/conclusion.tex)
+
+[Run the pass examples](../passes/README.en.md#llvm-ir-and-machine-code-examples) to inspect LLVM IR and x86-64 assembly. The [experiment](parts/experiment.tex) starts with [parameter selection](parts/trials.tex). I reuse the selected settings for combinations and report [confidence intervals](../results/uncertainty.py) for each run.
 
 ## Building the PDF
 
@@ -24,7 +26,7 @@ make -C thesis
 
 - [main.tex](main.tex) sets the chapter order and supplies the title page fields. The template uses its project format for this applied project.
 - The [introduction](parts/intro.tex), [LLVM IR walkthrough](parts/background.tex) and [related work](parts/related.tex) lead into the [passes](parts/passes.tex), [method](parts/method.tex), [results](parts/experiment.tex), [parameter trials](parts/trials.tex) and [conclusion](parts/conclusion.tex).
-- The appendices contain [reproduction commands](parts/reproduction.tex), [per-program results](parts/per-parser.tex) and [per-input plots](parts/inputs.tex). The [generative model disclosure](parts/model-use.tex) is reserved for the author.
+- The appendices contain [reproduction commands](parts/reproduction.tex), [per-program results](parts/per-parser.tex), [per-input plots](parts/inputs.tex) and [assembly examples](parts/assembly.tex). The [generative model disclosure](parts/model-use.tex) is reserved for the author.
 - The [figures](figures) are ready to use. After updating the measurements, run `python3 thesis/figures.py` from the project root (requires Matplotlib 3.6 or later), then rebuild the PDF. The script uses the [shared theme](../results/theme.py).
 - Add references to [refs.bib](parts/refs.bib) and cite them with `\cite{key}`. The build updates the table of contents and bibliography.
 

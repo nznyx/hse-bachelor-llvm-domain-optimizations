@@ -39,6 +39,7 @@ cases.update({
 })
 for library in ("cjson", "parson", "picojson", "json11", "jansson", "boost-json"):
     cases[library] = (b'{"a":[1,{"n":2}],"b":"word"}', 3, b'{"a":[1,2}]')
+cases["picohttpparser"] = cases["beast"]
 data, expected, malformed = cases[name]
 with tempfile.TemporaryDirectory() as tmp:
     file = Path(tmp)/"input"

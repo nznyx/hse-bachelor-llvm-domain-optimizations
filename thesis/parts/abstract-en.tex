@@ -1,22 +1,17 @@
 \begin{otherlanguage}{english}
 \noindent\textbf{Domain-Specific Compiler Optimizations}\par\medskip
-I developed Clang plugins for Spectral::Technologies to speed up message
-parsing in C and C++ libraries. The plugins run at compile time without
-an execution profile. Their LLVM passes identify error checks, change
-inlining decisions and simplify state transitions in table-driven lexers.
+I developed Clang plugins for Spectral::Technologies to speed up
+message parsing in C and C++ libraries. The LLVM passes identify
+error checks, select calls for inlining and simplify state transitions
+in table-driven lexers. They require no execution profile of the library.
 
-In the first experiment, I compared builds of 19 programs on an Intel
-Core i7-8700. Across four table-driven lexers, combining
-\texttt{TransitionSplit} with \texttt{ParserInlineV1} increased throughput
-by 64.30\% on average over \texttt{-O3}. With \texttt{ParserInlineV2},
-the average gain was 52.40\%. On the remaining programs, profile-guided
-optimization delivered a higher mean speedup than either combination.
-I use the jq lexer to show how the structure of the input affects the
-estimated speedup.
-
-In a separate experiment, I selected one configuration per pass on
-training files. Across programs, \texttt{TransitionSplit} achieved a
-mean speedup of 13.30\% on the held-out inputs, compared with 5.77\%
-for profile-guided optimization. Profile-guided optimization had the
-higher median speedup.
+I evaluated 20 programs for text and binary formats on an Intel
+Core i7-8700. I chose one configuration per pass on training files
+and measured speedups over \texttt{-O3} on two held-out inputs per
+program. The combination of \texttt{ErrorHeuristic},
+\texttt{TransitionSplit} and \texttt{ParserInlineV2} achieved the
+highest mean speedup at 15.21\%, with a median of 3.85\%.
+Profile-guided optimization achieved a mean of 4.51\% and a median of
+5.35\%. Lexers with compressed transition tables contributed the most
+to the mean speedup of the static passes.
 \end{otherlanguage}

@@ -1,0 +1,50 @@
+Фрагменты получены с помощью \texttt{opt} и \texttt{llc} на тестах
+главы~\ref{ch:passes} при исходных настройках проходов. Директивы
+опущены, метки сокращены.
+
+{\small
+\noindent\textbf{ErrorHeuristic.} В \texttt{nonzero} при нулевом
+коде ошибки функция возвращает 3 без перехода к метке \texttt{bad}.
+\begin{verbatim}
+test edi, edi
+jne  bad
+mov  eax, 3
+ret
+bad:
+mov  eax, 7
+ret
+\end{verbatim}
+
+\noindent\textbf{ParserInlineV1.} В частой ветви \texttt{run} вместо
+вызова \verb|tiny(11)| в регистр результата записывается константа.
+\begin{verbatim}
+mov eax, 10
+pop rcx
+ret
+\end{verbatim}
+
+\noindent\textbf{ParserInlineV2.} В \verb|read_field| инструкция
+\texttt{movzx} читает два байта. При ненулевой длине поля сразу
+вызывается \texttt{consume}.
+\begin{verbatim}
+movzx edi, word ptr [rdi]
+test  edi, edi
+je    done
+push  rax
+call  consume@PLT
+mov   edi, eax
+call  consume@PLT
+\end{verbatim}
+
+\noindent\textbf{TransitionSplit.} В \texttt{step} беззнаковое сравнение
+направляет состояния вне диапазона от 1 до 5 в исходный поиск.
+Для остальных состояний шаг строки равен четырём байтам.
+\begin{verbatim}
+lea   ecx, [rdi - 1]
+cmp   ecx, 4
+ja    fallback
+mov   ecx, edi
+movzx eax, al
+movzx eax, byte ptr [rax + 4*rcx + .Ltransition.fast]
+\end{verbatim}
+}

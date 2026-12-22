@@ -4,6 +4,8 @@
 
 Входные данные лежат в `datasets/inputs/<набор>/`. На файле `train` я собираю профиль для PGO, а на `a` и `b` измеряю время разбора. Парсеры JSON используют общий каталог `datasets/inputs/json/`. Например, при выборе входа `a` и cJSON, и Jansson читают один и тот же документ `canada.json`.
 
+Boost.Beast и picohttpparser читают одни и те же HTTP-запросы из `datasets/inputs/beast/`. Команда `python3 datasets/prepare.py picohttpparser` проверяет этот общий набор.
+
 Скрипт подготовки создаёт `inputs/` локально. Этот каталог указан в [`.gitignore`](../.gitignore). [Файлы OurAirports](ourairports/) уже есть в проекте, остальные данные скрипт скачивает при первом запуске.
 
 Команды выполняются из корня проекта. Для подготовки данных достаточно Python 3.10+ и GNU gzip. LLVM для этого не нужен.
