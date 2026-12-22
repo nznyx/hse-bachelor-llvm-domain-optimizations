@@ -1,0 +1,49 @@
+name: Thesis PDF
+
+on:
+  push:
+    branches: ['**']
+    paths: ['thesis/**']
+  pull_request:
+    paths: ['thesis/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thesis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install TeX Live and Biber
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            make latexmk biber texlive-latex-extra texlive-lang-cyrillic \
+            texlive-bibtex-extra texlive-fonts-recommended cm-super texlive-plain-generic
+      - name: Build the thesis
+        run: make -C thesis pages
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: thesis/build/site
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the thesis on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

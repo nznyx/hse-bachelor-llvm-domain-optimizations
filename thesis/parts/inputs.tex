@@ -1,0 +1,70 @@
+В каждой паре строк показаны входы \texttt{a} и \texttt{b}.
+Для каждого входа я взял медиану ускорений по раундам на каждом ядре
+и усреднил две медианы. Например,
+для библиотек JSON \texttt{a} означает \texttt{canada.json},
+\texttt{b} означает \texttt{twitter.json}. Для jq это \texttt{builtin.jq}
+и \texttt{utf8-truncate.jq} соответственно. Соответствие файлов остальным
+входам приведено в \texttt{datasets/README.md}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.71\textheight,keepaspectratio]{figures/inputs-original.pdf}
+\caption{Основная серия. Отдельные проходы и \texttt{-O2}. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-original}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-pairs.pdf}
+\caption{Основная серия. Сочетания проходов и PGO. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-pairs}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-repeat.pdf}
+\caption{Повторный замер сочетаний проходов и PGO. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-repeat}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-error.pdf}
+\caption{\texttt{ErrorHeuristic}. Веса ветвей ошибки и обычного пути. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-error}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-inline-v1.pdf}
+\caption{\texttt{ParserInlineV1}. Бюджет и порог частоты внутри области. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-inline-v1}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-inline-v2.pdf}
+\caption{\texttt{ParserInlineV2}. Бюджет и порог частоты внутри области. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-inline-v2}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-transition-split.pdf}
+\caption{\texttt{TransitionSplit}. Веса для обычной и разреженной таблиц. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-transition-split}
+\end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figures/inputs-selected.pdf}
+\caption{Выбранные на \texttt{train} настройки и PGO. Ускорение относительно \texttt{-O3}, \%}
+\label{fig:inputs-selected}
+\end{figure}

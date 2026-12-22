@@ -1,0 +1,15 @@
+В основной серии на Intel Core i7-8700 я сравнил две комбинации проходов
+с PGO (изображение~\ref{fig:per-parser}). Для каждой сборки я вычислил
+среднее по формуле~\eqref{eq:mean} и минимум из четырёх медиан
+по парам входа и ядра.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/per-parser.pdf}
+\caption{Ускорение по программам относительно \texttt{-O3}, \%}
+\label{fig:per-parser}
+\end{figure}
+
+У json11 сочетание \texttt{TransitionSplit} и \texttt{ParserInlineV1} даёт
+в среднем $+7{,}23$\,\%, но в худшем случае разбор замедляется на 1\,\%.
+У jq даже минимальное ускорение достигает 32{,}89\,\%.

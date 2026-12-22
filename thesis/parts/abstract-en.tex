@@ -1,0 +1,22 @@
+\begin{otherlanguage}{english}
+\noindent\textbf{Domain-Specific Compiler Optimizations}\par\medskip
+I developed Clang plugins for Spectral::Technologies to speed up message
+parsing in C and C++ libraries. The plugins run at compile time without
+an execution profile. Their LLVM passes identify error checks, change
+inlining decisions and simplify state transitions in table-driven lexers.
+
+In the first experiment, I compared builds of 19 programs on an Intel
+Core i7-8700. Across four table-driven lexers, combining
+\texttt{TransitionSplit} with \texttt{ParserInlineV1} increased throughput
+by 64.30\% on average over \texttt{-O3}. With \texttt{ParserInlineV2},
+the average gain was 52.40\%. On the remaining programs, profile-guided
+optimization delivered a higher mean speedup than either combination.
+I use the jq lexer to show how the structure of the input affects the
+estimated speedup.
+
+In a separate experiment, I selected one configuration per pass on
+training files. Across programs, \texttt{TransitionSplit} achieved a
+mean speedup of 13.30\% on the held-out inputs, compared with 5.77\%
+for profile-guided optimization. Profile-guided optimization had the
+higher median speedup.
+\end{otherlanguage}

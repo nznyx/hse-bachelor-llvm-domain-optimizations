@@ -1,0 +1,5 @@
+/build/
+/thesis/build/
+/datasets/inputs/
+__pycache__/
+.DS_Store

@@ -1,0 +1,2 @@
+datasets/ourairports/*.csv -text
+*.gz binary

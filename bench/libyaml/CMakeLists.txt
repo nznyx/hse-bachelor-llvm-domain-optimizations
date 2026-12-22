@@ -1,0 +1,12 @@
+fetch_source(libyaml https://codeload.github.com/yaml/libyaml/tar.gz/2c891fc7a770e8ba2fec34fc6b545c672beb37e6
+  77987051b6f5bee8ba472f1efbe0053663a58d8d3e7a2f0f4a27d178adbf8844)
+set(YAML_VERSION_MAJOR 0)
+set(YAML_VERSION_MINOR 2)
+set(YAML_VERSION_PATCH 5)
+set(YAML_VERSION_STRING "0.2.5")
+configure_file("${libyaml_SOURCE_DIR}/cmake/config.h.in" config.h)
+set(sources api.c dumper.c emitter.c loader.c parser.c reader.c scanner.c writer.c)
+list(TRANSFORM sources PREPEND "${libyaml_SOURCE_DIR}/src/")
+include_directories("${libyaml_SOURCE_DIR}/include" "${CMAKE_CURRENT_BINARY_DIR}")
+add_compile_definitions(HAVE_CONFIG_H YAML_DECLARE_STATIC)
+benchmark(DRIVER benchmark.cpp PARSER ${sources})

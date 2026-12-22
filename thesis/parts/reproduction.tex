@@ -1,0 +1,57 @@
+В файле \texttt{results/intel.csv.gz} приведены результаты основной
+серии. Результаты отдельного замера сочетаний хранятся
+в \texttt{results/intel-mix.csv.gz}.
+Чтобы пересчитать ускорение, достаточно Python~3.10 или более новой
+версии. Все команды нужно выполнять из корня проекта.
+
+\begin{verbatim}
+python3 results/report.py
+python3 results/report.py --metric inputs
+python3 results/report.py results/intel-mix.csv.gz
+python3 results/report.py results/intel-mix.csv.gz --metric inputs
+python3 results/report.py --metric worst
+python3 results/report.py --metric size
+\end{verbatim}
+
+Журнал подбора параметров содержит также замеры на \texttt{train}.
+Первая команда ниже показывает оценки для выбора, вторая сравнивает
+выбранные настройки с PGO, третья выводит все варианты по входам.
+
+{\small
+\begin{verbatim}
+file=results/intel-trials.csv.gz
+python3 results/report.py "$file" --metric train
+python3 results/report.py "$file"
+python3 results/report.py "$file" --all-trials --metric inputs
+\end{verbatim}
+}
+
+Следующая команда сравнивает две версии инлайнинга на одном документе
+JSON. Для неё нужна сборка LLVM~23.1 с Clang и инструментами разработки.
+
+\begin{verbatim}
+./run bench cjson a O3 inline-v1 inline-v2
+\end{verbatim}
+
+Драйвер 20~раз разбирает файл \texttt{canada.json}. За один разбор
+он прибавляет к контрольной сумме единицу и число полей в корневом
+объекте. Полей два, поэтому у всех трёх сборок контрольная сумма
+должна быть равна~60.
+
+Чтобы оценить влияние длинной строки в jq, можно сравнить обе версии
+инлайнинга вместе с оптимизацией переходов на каждом входе.
+
+\begin{verbatim}
+./run bench jq a O3 transition-split+inline-v1 transition-split+inline-v2
+./run bench jq b O3 transition-split+inline-v1 transition-split+inline-v2
+\end{verbatim}
+
+Чтобы получить новые измерения на Linux, выполните команды ниже. Вместо 1 и 3
+нужно указать номера двух доступных CPU на разных физических ядрах.
+
+\begin{verbatim}
+./run measure all --cpus 1 3
+python3 results/report.py build/timings.csv.gz
+./run measure all --cpus 1 3 --tune
+python3 results/report.py build/trials.csv.gz
+\end{verbatim}

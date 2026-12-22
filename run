@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Build and test the LLVM passes, replay a file, or measure paired speedups."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from bench.measure import MODES, measure, replay
+from bench.trials import TRIAL_MODES
+from datasets.prepare import INPUTS, dataset_for, prepare
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT / "build"
+PARSERS = (
+    "beast", "fix", "itch", "hpack", "qpack", "gzip", "libcsv", "libyaml", "pugixml",
+    "cjson", "parson", "picojson", "json11", "jansson", "boost-json",
+    "cmake", "graphviz", "jq", "libconfig",
+)
+
+
+def build(parsers, modes, *, tests, need_inputs):
+    config = os.environ.get("LLVM_CONFIG") or shutil.which("llvm-config-23") or "llvm-config"
+    if not shutil.which(config):
+        sys.exit("Set LLVM_CONFIG to the llvm-config executable from LLVM 23.1")
+    version = subprocess.check_output([config, "--version"], text=True).strip()
+    if not version.startswith("23.1."):
+        sys.exit(f"LLVM 23.1.x required, found {version}. Set LLVM_CONFIG to select a different installation.")
+    if need_inputs:
+        for dataset in dict.fromkeys(map(dataset_for, parsers)):
+            prepare(dataset)
+    tools = Path(subprocess.check_output([config, "--bindir"], text=True).strip())
+    cmake_dir = subprocess.check_output([config, "--cmakedir"], text=True).strip()
+    cmd = ["cmake", "-S", ROOT, "-B", BUILD, f"-DLLVM_DIR={cmake_dir}",
+           f"-DCMAKE_C_COMPILER={tools}/clang", f"-DCMAKE_CXX_COMPILER={tools}/clang++",
+           "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=ON",
+           f"-DBENCHMARKS={';'.join(parsers)}", f"-DMODES={';'.join(modes)}"]
+    compile_cmd = ["cmake", "--build", BUILD, "--parallel", os.environ.get("JOBS", "2")]
+    if not tests and len(parsers) == 1:
+        compile_cmd += ["--target", *(f"{name}-{mode}" for name in parsers for mode in modes)]
+    BUILD.mkdir(exist_ok=True)
+    log = BUILD / "build.log"
+    print(f"Building with LLVM {version}. Log: {log}", file=sys.stderr)
+    with log.open("w") as file:
+        for step in (cmd, compile_cmd):
+            process = subprocess.run(step, stdout=file, stderr=subprocess.STDOUT)
+            if process.returncode:
+                sys.exit("\n".join(log.read_text(errors="replace").splitlines()[-35:]))
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(dest="action", required=True)
+    test = commands.add_parser("test", help="test all passes, optionally with one parser or all parsers")
+    test.add_argument("parser", nargs="?", choices=[*PARSERS, "all"])
+    bench = commands.add_parser("bench", help="time one input and compare control values")
+    bench.add_argument("parser", choices=PARSERS)
+    bench.add_argument("input", metavar="a|b|FILE")
+    bench.add_argument("modes", nargs="+", choices=[*MODES, "all"])
+    bench.add_argument("--repeats", type=int, default=20)
+    timing = commands.add_parser("measure", help="run the full comparison on inputs a and b")
+    timing.add_argument("parser", choices=[*PARSERS, "all"])
+    timing.add_argument("--cpus", type=int, nargs=2, required=True, metavar=("CPU1", "CPU2"))
+    timing.add_argument("--tune", action="store_true", help="compare pass settings on train, a and b")
+    timing.add_argument("--output", type=Path)
+    args = cli.parse_args()
+    parsers = [args.parser] if args.parser else []
+    if args.parser == "all":
+        parsers = PARSERS
+    modes = MODES
+    need_inputs = True
+    if args.action == "bench":
+        if args.repeats < 1:
+            cli.error("--repeats must be positive")
+        if "all" in args.modes and len(args.modes) != 1:
+            cli.error("use 'all' by itself")
+        modes = MODES if args.modes == ["all"] else list(dict.fromkeys(args.modes))
+        if args.input in ("a", "b"):
+            data = INPUTS / dataset_for(args.parser) / args.input
+        else:
+            data = Path(args.input)
+            if not data.is_file():
+                cli.error(f"input file not found: {data}")
+            need_inputs = "PGO" in modes
+    if args.action == "measure":
+        if args.tune:
+            modes = TRIAL_MODES
+        if args.output is None:
+            args.output = BUILD / ("trials.csv.gz" if args.tune else "timings.csv.gz")
+        if not hasattr(os, "sched_getaffinity"):
+            cli.error("CPU pinning requires Linux")
+        if len(set(args.cpus)) != 2 or not set(args.cpus) <= os.sched_getaffinity(0):
+            cli.error(f"select two distinct CPUs from {sorted(os.sched_getaffinity(0))}")
+        topology = [Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list")
+                    for cpu in args.cpus]
+        if all(path.exists() for path in topology) and topology[0].read_text() == topology[1].read_text():
+            cli.error("select CPUs on different cores")
+        if args.output.exists():
+            cli.error(f"{args.output} already exists. Choose a new --output path.")
+    build(parsers, modes, tests=args.action == "test", need_inputs=need_inputs)
+    if args.action == "test":
+        subprocess.run(["ctest", "--test-dir", BUILD, "--output-on-failure"], check=True)
+    elif args.action == "bench":
+        expected = None
+        print("mode\tms\tcontrol")
+        for mode in modes:
+            ms, control = replay(BUILD / "bin" / args.parser / mode, data, args.repeats)
+            if expected is not None and expected != control:
+                sys.exit(f"{mode}: expected {expected}, got {control}")
+            expected = control
+            print(mode, f"{ms:g}", control, sep="\t")
+    else:
+        measure(BUILD / "bin", parsers, args.cpus, args.output, tune=args.tune)
+        print(f"python3 results/report.py {args.output}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        if error.stderr:
+            print("\n".join(error.stderr.splitlines()[-5:]), file=sys.stderr)
+        sys.exit(error.returncode)
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
